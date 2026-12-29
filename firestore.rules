@@ -1,0 +1,167 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core hardened helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // UserProfile validation blueprint (synced with firebase-blueprint.json)
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'preferredMode', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'organization', 'preferredMode', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128
+        && data.uid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && (!('organization' in data) || (data.organization is string && data.organization.size() <= 100))
+        && data.preferredMode in ['demo', 'production']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // AnalysisSummary validation blueprint (synced with firebase-blueprint.json)
+    function isValidAnalysisSummary(data, analysisId) {
+      return data.keys().hasAll([
+          'id', 'userId', 'mediaType', 'fileName', 'fileSizeBytes', 'mimeType',
+          'prediction', 'confidenceScore', 'mode', 'modelVersion',
+          'frameCount', 'suspiciousFrameCount', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'mediaType', 'fileName', 'fileSizeBytes', 'mimeType',
+          'prediction', 'confidenceScore', 'mode', 'modelVersion',
+          'frameCount', 'suspiciousFrameCount', 'sampleAssetKey', 'createdAt'
+        ])
+        && data.id is string && data.id.size() >= 4 && data.id.size() <= 64
+        && data.id.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.id == analysisId
+        && data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128
+        && data.userId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.userId == request.auth.uid
+        && data.mediaType in ['image', 'video']
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 180
+        && data.fileSizeBytes is int && data.fileSizeBytes >= 0 && data.fileSizeBytes <= 104857600
+        && data.mimeType is string && data.mimeType.size() >= 3 && data.mimeType.size() <= 64
+        && data.prediction in ['REAL', 'FAKE', 'INCONCLUSIVE']
+        && data.confidenceScore is number && data.confidenceScore >= 0 && data.confidenceScore <= 100
+        && data.mode in ['demo', 'production']
+        && data.modelVersion is string && data.modelVersion.size() >= 1 && data.modelVersion.size() <= 80
+        && data.frameCount is int && data.frameCount >= 1 && data.frameCount <= 300
+        && data.suspiciousFrameCount is int && data.suspiciousFrameCount >= 0 && data.suspiciousFrameCount <= data.frameCount
+        && (!('sampleAssetKey' in data) || (data.sampleAssetKey is string && data.sampleAssetKey.size() <= 64))
+        && data.createdAt is timestamp;
+    }
+
+    // AnalysisResult validation blueprint (synced with firebase-blueprint.json)
+    function isValidAnalysisResult(data, analysisId) {
+      return data.keys().hasAll([
+          'analysisId', 'userId', 'mode', 'modelVersion', 'backboneSummary',
+          'attentionAvailable', 'explanationSummary', 'limitationsNote',
+          'frameScores', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'analysisId', 'userId', 'mode', 'modelVersion', 'backboneSummary',
+          'attentionAvailable', 'attentionSummary', 'explanationSummary', 'limitationsNote',
+          'frameScores', 'efficientNetScore', 'vitScore', 'fusedScore',
+          'durationSeconds', 'width', 'height', 'createdAt'
+        ])
+        && data.analysisId is string && data.analysisId.size() >= 4 && data.analysisId.size() <= 64
+        && data.analysisId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.analysisId == analysisId
+        && data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128
+        && data.userId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.userId == request.auth.uid
+        && data.mode in ['demo', 'production']
+        && data.modelVersion is string && data.modelVersion.size() >= 1 && data.modelVersion.size() <= 80
+        && data.backboneSummary is string && data.backboneSummary.size() >= 1 && data.backboneSummary.size() <= 240
+        && data.attentionAvailable is bool
+        && (!('attentionSummary' in data) || (data.attentionSummary is string && data.attentionSummary.size() <= 600))
+        && data.explanationSummary is string && data.explanationSummary.size() >= 1 && data.explanationSummary.size() <= 1200
+        && data.limitationsNote is string && data.limitationsNote.size() >= 1 && data.limitationsNote.size() <= 600
+        && data.frameScores is list && data.frameScores.size() <= 32
+        && (data.frameScores.size() == 0 || data.frameScores[0] is map)
+        && (!('efficientNetScore' in data) || (data.efficientNetScore is number && data.efficientNetScore >= 0 && data.efficientNetScore <= 100))
+        && (!('vitScore' in data) || (data.vitScore is number && data.vitScore >= 0 && data.vitScore <= 100))
+        && (!('fusedScore' in data) || (data.fusedScore is number && data.fusedScore >= 0 && data.fusedScore <= 100))
+        && (!('durationSeconds' in data) || (data.durationSeconds is number && data.durationSeconds >= 0 && data.durationSeconds <= 3600))
+        && (!('width' in data) || (data.width is int && data.width >= 1 && data.width <= 16384))
+        && (!('height' in data) || (data.height is int && data.height >= 1 && data.height <= 16384))
+        && data.createdAt is timestamp;
+    }
+
+    // Collection: users (strictly owner-isolated PII)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'organization', 'preferredMode', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // Collection: analyses (immutable analysis summary documents, owner-scoped)
+    match /analyses/{analysisId} {
+      allow get: if isValidId(analysisId) && isSignedIn() && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(analysisId)
+        && isValidAnalysisSummary(incoming(), analysisId)
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isVerifiedUser() && isValidId(analysisId) && existing().userId == request.auth.uid;
+    }
+
+    // Collection: analysis_results (immutable detailed result documents, synced to parent /analyses)
+    match /analysis_results/{analysisId} {
+      allow get: if isValidId(analysisId) && isSignedIn() && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(analysisId)
+        && isValidAnalysisResult(incoming(), analysisId)
+        && incoming().createdAt == request.time
+        && existsAfter(/databases/$(database)/documents/analyses/$(analysisId))
+        && getAfter(/databases/$(database)/documents/analyses/$(analysisId)).data.userId == request.auth.uid;
+      allow update: if false;
+      allow delete: if isVerifiedUser() && isValidId(analysisId) && existing().userId == request.auth.uid;
+    }
+  }
+}

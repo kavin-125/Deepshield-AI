@@ -1,0 +1,227 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated DeepShield AI user profile and workspace preferences. PII is owner-restricted.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "organization": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "preferredMode": {
+          "type": "string",
+          "enum": ["demo", "production"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "preferredMode", "createdAt", "updatedAt"]
+    },
+    "AnalysisSummary": {
+      "title": "AnalysisSummary",
+      "description": "Compact analysis metadata document for dashboard aggregations and history listings.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "mediaType": {
+          "type": "string",
+          "enum": ["image", "video"]
+        },
+        "fileName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "fileSizeBytes": {
+          "type": "integer"
+        },
+        "mimeType": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64
+        },
+        "prediction": {
+          "type": "string",
+          "enum": ["REAL", "FAKE", "INCONCLUSIVE"]
+        },
+        "confidenceScore": {
+          "type": "number"
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["demo", "production"]
+        },
+        "modelVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "frameCount": {
+          "type": "integer"
+        },
+        "suspiciousFrameCount": {
+          "type": "integer"
+        },
+        "sampleAssetKey": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "mediaType",
+        "fileName",
+        "fileSizeBytes",
+        "mimeType",
+        "prediction",
+        "confidenceScore",
+        "mode",
+        "modelVersion",
+        "frameCount",
+        "suspiciousFrameCount",
+        "createdAt"
+      ]
+    },
+    "AnalysisResult": {
+      "title": "AnalysisResult",
+      "description": "Detailed explainability metadata and bounded frame scores linked to an AnalysisSummary.",
+      "type": "object",
+      "properties": {
+        "analysisId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["demo", "production"]
+        },
+        "modelVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "backboneSummary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "attentionAvailable": {
+          "type": "boolean"
+        },
+        "attentionSummary": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "explanationSummary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1200
+        },
+        "limitationsNote": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600
+        },
+        "frameScores": {
+          "type": "array"
+        },
+        "efficientNetScore": {
+          "type": "number"
+        },
+        "vitScore": {
+          "type": "number"
+        },
+        "fusedScore": {
+          "type": "number"
+        },
+        "durationSeconds": {
+          "type": "number"
+        },
+        "width": {
+          "type": "integer"
+        },
+        "height": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "analysisId",
+        "userId",
+        "mode",
+        "modelVersion",
+        "backboneSummary",
+        "attentionAvailable",
+        "explanationSummary",
+        "limitationsNote",
+        "frameScores",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-isolated user profile document storing preferences and metadata."
+    },
+    "/analyses/{analysisId}": {
+      "schema": { "$ref": "#/entities/AnalysisSummary" },
+      "description": "Owner-scoped media analysis summary records for dashboard metrics and history queries."
+    },
+    "/analysis_results/{analysisId}": {
+      "schema": { "$ref": "#/entities/AnalysisResult" },
+      "description": "Owner-scoped detailed prediction breakdown, explainability notes, and bounded frame scores."
+    }
+  }
+}

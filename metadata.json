@@ -1,0 +1,6 @@
+{
+  "name": "DeepShield AI",
+  "description": "A Hybrid CNN–Vision Transformer Framework for Robust Deepfake Image and Video Detection.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
